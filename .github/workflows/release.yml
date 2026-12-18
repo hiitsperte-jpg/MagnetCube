@@ -1,0 +1,49 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.0'
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Package source zip
+        run: git archive --format=zip --output "${GITHUB_REPOSITORY#*/}-src.zip" HEAD
+
+      - name: Release
+        if: contains(github.event.head_commit.message, '[release]')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: Magnet Cube v1.0
+          body: |
+            Magnet Cube: a 3D cube that reacts to your phone's real magnetometer.
+
+            - OpenGL ES 2.0 scene, pure framework APIs: no AndroidX, no third-party libraries, no WebView
+            - Reads the live TYPE_MAGNETIC_FIELD sensor; shows X/Y/Z, |B| and delta from an ambient baseline
+            - The cube chases the virtual magnet with real physics (acceleration, inertia, damping, collisions)
+            - Start/stop sensor, calibrate, reset, sensitivity and attraction sliders
+            - No permissions at all; if the device has no magnetometer it says so and fakes nothing
+
+            Min Android 8.0 (API 26), target Android 14. Debug-signed build.
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            *-src.zip
